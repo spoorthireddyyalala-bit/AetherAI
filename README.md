@@ -1,15 +1,15 @@
-# AetherAI-project
+# AetherAI – Air Quality Monitoring
 
-OVERVIEW:
-
-AetherAI is a project to monitor and visualize Air Quality Index (AQI) data in India.
+## OVERVIEW
+AetherAI is a project to monitor and visualize **Air Quality Index (AQI)** data in India.  
 It has:
-Backend (FastAPI + SQLite) for storing AQI data and generating alerts.
-Frontend (React + Leaflet) for interactive maps and dashboards.
+- **Backend (FastAPI + SQLite)** for storing AQI data and generating alerts.  
+- **Frontend (React + Leaflet)** for interactive maps and dashboards.  
 
+---
 
-PROJECT STRUCTURE:
-
+## PROJECT VIEW
+```plaintext
 AetherAI/
   backend/
     main.py
@@ -23,7 +23,8 @@ AetherAI/
     public/
     package.json
 
-BASIC INSTALLATIONS:
+
+# BASIC INSTALLATIONS:
 
 BACKEND:
 cd backend
