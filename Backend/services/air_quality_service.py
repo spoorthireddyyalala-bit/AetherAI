@@ -2,26 +2,57 @@
 import os
 import time
 import asyncio
-from urllib.parse import quote
-
 import httpx
 
-WAQI_URL = "https://api.waqi.info/feed"
+WAQI_BASE_URL = "https://api.waqi.info"
 
 CACHE_DURATION = 600
 _cache = {}
 _in_flight = {}
 
+# Broad geographic bounds for filtering Indian monitoring stations.
+INDIA_BOUNDS = {
+    "min_lat": 5.0,
+    "max_lat": 38.0,
+    "min_lon": 67.0,
+    "max_lon": 99.0,
+}
+
+
+def is_indian_station(station):
+    geo = station.get("geo") or []
+
+    if len(geo) < 2:
+        return False
+
+    try:
+        lat, lon = float(geo[0]), float(geo[1])
+    except (TypeError, ValueError):
+        return False
+
+    return (
+        INDIA_BOUNDS["min_lat"] <= lat <= INDIA_BOUNDS["max_lat"]
+        and INDIA_BOUNDS["min_lon"] <= lon <= INDIA_BOUNDS["max_lon"]
+    )
+
+
+def valid_aqi(value):
+    try:
+        return int(value) >= 0
+    except (TypeError, ValueError):
+        return False
+
 
 async def get_air_quality(city: str):
-    key = city.strip().lower()
+    city = city.strip()
 
-    if not key:
-        raise ValueError("Please enter a city name.")
+    if not city:
+        raise ValueError("Please enter an Indian city name.")
 
+    key = city.lower()
     now = time.time()
-    cached = _cache.get(key)
 
+    cached = _cache.get(key)
     if cached and now - cached["time"] < CACHE_DURATION:
         return cached["data"]
 
@@ -34,40 +65,94 @@ async def get_air_quality(city: str):
         if not token:
             raise ValueError("WAQI API token is not configured.")
 
-        city_path = quote(city.strip(), safe="")
-
         async with httpx.AsyncClient(timeout=30) as client:
+
+            # Search for stations matching the requested Indian city.
             response = await client.get(
-                f"{WAQI_URL}/{city_path}/",
-                params={"token": token}
+                f"{WAQI_BASE_URL}/search/",
+                params={
+                    "keyword": f"{city}, India",
+                    "token": token
+                }
             )
             response.raise_for_status()
             payload = response.json()
 
-        if payload.get("status") != "ok":
-            raise ValueError(
-                f"WAQI could not retrieve data for {city}. "
-                "Please try another city."
+            if payload.get("status") != "ok":
+                raise ValueError("Unable to search for this city.")
+
+            stations = payload.get("data", [])
+
+            # Retry with the city name if the country-qualified search
+            # does not return any Indian stations.
+            if not stations:
+                response = await client.get(
+                    f"{WAQI_BASE_URL}/search/",
+                    params={"keyword": city, "token": token}
+                )
+                response.raise_for_status()
+                payload = response.json()
+
+                if payload.get("status") != "ok":
+                    raise ValueError("Unable to search for this city.")
+
+                stations = payload.get("data", [])
+
+            # Keep only stations within India's geographic bounds
+            # and with a valid AQI reading.
+            candidates = [
+                item for item in stations
+                if is_indian_station(item.get("station", {}))
+                and valid_aqi(item.get("aqi"))
+            ]
+
+            if not candidates:
+                raise ValueError(
+                    f"No live AQI monitoring station was found for "
+                    f"{city} in India. Try another city."
+                )
+
+            # Prefer the closest textual match to the requested city.
+            candidates.sort(
+                key=lambda item: (
+                    city.lower() not in
+                    item.get("station", {}).get("name", "").lower()
+                )
             )
 
-        data = payload.get("data", {})
+            selected = candidates[0]
+            station_id = selected.get("uid")
+
+            if not station_id:
+                raise ValueError("The monitoring station has no valid ID.")
+
+            # Fetch the latest full reading from the selected station.
+            response = await client.get(
+                f"{WAQI_BASE_URL}/feed/@{station_id}/",
+                params={"token": token}
+            )
+            response.raise_for_status()
+            feed = response.json()
+
+        if feed.get("status") != "ok":
+            raise ValueError("Unable to retrieve the station's AQI.")
+
+        data = feed.get("data", {})
         iaqi = data.get("iaqi", {})
-
-        def pollutant(key):
-            value = iaqi.get(key, {}).get("v")
-            return value
-
         aqi = data.get("aqi")
 
-        if aqi is None or not str(aqi).isdigit():
-            raise ValueError("AQI data is currently unavailable.")
+        if not valid_aqi(aqi):
+            raise ValueError("Live AQI is currently unavailable.")
+
+        def pollutant(name):
+            return iaqi.get(name, {}).get("v")
 
         location = data.get("city", {})
         coordinates = location.get("geo", [])
 
         city_info = {
             "name": location.get("name", city),
-            "country": "",
+            "country": "India",
             "latitude": coordinates[0] if len(coordinates) > 0 else None,
             "longitude": coordinates[1] if len(coordinates) > 1 else None,
             "timezone": "local"
@@ -85,21 +170,19 @@ async def get_air_quality(city: str):
             "time": data.get("time", {}).get("iso")
         }
 
-        hourly = {
-            "time": [],
-            "us_aqi": [],
-            "pm2_5": [],
-            "pm10": [],
-            "nitrogen_dioxide": [],
-            "sulphur_dioxide": [],
-            "ozone": []
-        }
-
         result = {
             "city": city_info,
             "source": "World Air Quality Index (WAQI)",
             "current": current,
-            "hourly": hourly,
+            "hourly": {
+                "time": [],
+                "us_aqi": [],
+                "pm2_5": [],
+                "pm10": [],
+                "nitrogen_dioxide": [],
+                "sulphur_dioxide": [],
+                "ozone": []
+            },
             "units": {
                 "us_aqi": "AQI",
                 "european_aqi": "AQI",
