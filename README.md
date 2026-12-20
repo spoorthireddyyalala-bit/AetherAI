@@ -60,57 +60,6 @@ Live Air Quality Data
 Interactive Dashboard
 ```
 
-## ⚙️ Running Locally
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/spoorthireddyyalala-bit/AetherAI.git
-cd AetherAI
-```
-
-### 2. Start the backend
-
-```bash
-cd Backend
-pip install -r requirements.txt
-```
-
-Create a `.env` file and configure your WAQI API token:
-
-```env
-WAQI_TOKEN=your_waqi_token
-```
-
-Start the server:
-
-```bash
-uvicorn main:app --reload
-```
-
-Backend runs at:
-
-`http://127.0.0.1:8000`
-
-### 3. Start the frontend
-
-Open another terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open the local URL displayed by Vite.
-
-## 🔐 Environment Variables
-
-| Variable | Description |
-|---|---|
-| `WAQI_TOKEN` | API token required by the backend |
-
-Keep API tokens private. Never commit your `.env` file.
 
 ## 🎯 Project Objective
 
