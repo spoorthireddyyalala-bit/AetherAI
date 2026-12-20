@@ -71,8 +71,9 @@ async def get_live_aqi(city: str):
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
-    except httpx.HTTPError:
+    except httpx.HTTPError as error:
+        print(f"OPEN-METEO ERROR: {repr(error)}")
         raise HTTPException(
-            status_code=502,
-            detail="Unable to retrieve air-quality data. Please try again."
-        )
+           status_code=502,
+           detail="Unable to retrieve air-quality data. Please try again."
+    )
