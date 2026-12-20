@@ -1,6 +1,7 @@
 fastapi
 uvicorn
-sqlalchemy
+httpx
+SQLAlchemy
 alembic
-passlib[bcrypt]
+passlib
 python-multipart
