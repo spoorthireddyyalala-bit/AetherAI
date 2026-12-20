@@ -16,6 +16,7 @@ app.add_middleware(
     "http://localhost:5174",
     "http://127.0.0.1:5174",
     "https://aetherai-frontend-2kta.onrender.com",
+    "https://aether-ai-azure.vercel.app"
 ],
     allow_credentials=True,
     allow_methods=["*"],
