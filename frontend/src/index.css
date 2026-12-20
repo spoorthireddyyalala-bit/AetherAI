@@ -1,55 +1,94 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-
-/* ===========================================
-   AetherAI - Global Theme
-   =========================================== */
+@import "tailwindcss";
 
 :root {
-  font-family:
-    Inter,
-    "Segoe UI",
-    Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
-    sans-serif;
-
-  color-scheme: dark;
-
-  background-color: #020617;
-  color: #f8fafc;
-
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #243b30;
+  background: #eaf4ee;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; min-height: 100%; }
+body { min-height: 100vh; margin: 0; background: #eaf4ee; color: #243b30; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+
+/* Dashboard shell */
+#root > div.flex.min-h-screen { background: #eaf4ee; }
+aside.flex.w-64 {
+  position: relative; z-index: 5; width: 264px; padding: 25px 17px;
+  border-color: #dce9df; background: rgba(255,255,255,.94);
+  box-shadow: 8px 0 32px rgba(28,76,52,.035); backdrop-filter: blur(16px);
 }
+aside nav a { position: relative; min-height: 46px; border-radius: 12px; }
+aside nav a[aria-current="page"] { background: linear-gradient(100deg,#e5f2e8,#f0f7f1); color: #174c38; font-weight: 650; }
+aside nav a[aria-current="page"]::before { content:""; position:absolute; left:-17px; top:10px; bottom:10px; width:3px; border-radius:0 4px 4px 0; background:#39845b; }
+aside nav a svg { flex: 0 0 auto; }
+header.flex.items-center.justify-between { min-height: 76px; padding-inline: clamp(18px,3vw,42px); border-color:#dce9df; background:rgba(255,255,255,.9); backdrop-filter:blur(16px); }
+header h1 { display:none; }
+header > div { width:100%; justify-content:flex-end; }
+header > div > svg { color:#668174; }
+main.min-w-0 { padding: clamp(20px,3vw,38px); }
+main.min-w-0 > div { animation: pageEnter .38s ease both; }
 
-html,
-body,
-#root {
-  width: 100%;
-  min-height: 100%;
+/* Shared dashboard surfaces */
+main .rounded-2xl.bg-white, main .rounded-2xl.border.bg-white {
+  border: 1px solid #e0ebe3; border-radius: 20px; box-shadow: 0 8px 26px rgba(31,76,51,.045);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
 }
+main .rounded-2xl.bg-white:hover, main .rounded-2xl.border.bg-white:hover { border-color:#d3e4d8; box-shadow:0 14px 34px rgba(31,76,51,.075); }
+main h1 { letter-spacing:-.035em; }
+main h2, main h3 { letter-spacing:-.02em; }
+main .grid { align-items:stretch; }
+main .rounded-2xl.bg-white.p-5, main .rounded-2xl.bg-white.p-6 { padding:clamp(19px,2vw,27px); }
+main .rounded-2xl.bg-white .h-2 { height:8px; }
+main .rounded-2xl.bg-white .h-2 > div { background:linear-gradient(90deg,#39845b,#79b98a); }
+main .leaflet-container { border-radius:14px; z-index:0; }
 
-body {
-  min-height: 100vh;
-  background: linear-gradient(
-    135deg,
-    #020617 0%,
-    #0f172a 45%,
-    #1e293b 100%
-  );
+/* Landing page retains its animated city scene, with the Aether green identity. */
+.landing-page { background:#06150f; }
+.city-background { background:linear-gradient(180deg,rgba(3,17,11,.1),rgba(3,17,11,.38) 44%,#06150f 100%),radial-gradient(ellipse at 50% 42%,#1e5038 0%,#102c20 48%,#06150f 100%); }
+.sky-glow { background:radial-gradient(ellipse,rgba(97,191,128,.24),transparent 70%); }
+.city-lights { opacity:.4; background-image:radial-gradient(#85d99e 1px,transparent 2px),radial-gradient(#c1efca 1px,transparent 2px); }
+.atmosphere { background:linear-gradient(110deg,transparent 20%,rgba(116,202,140,.055) 50%,transparent 80%); }
+.particles { opacity:.24; background-image:radial-gradient(circle,#c4f0ce 1px,transparent 1.5px),radial-gradient(circle,#fff 1px,transparent 1.5px); }
+.brand-icon { border-color:rgba(119,201,143,.38); color:#8bdd9f; background:rgba(42,119,70,.18); }
+.brand-highlight, .landing-content h1 span { color:#8bdd9f; text-shadow:0 0 35px rgba(139,221,159,.2); }
+.status-dot,.hero-label span { background:#8bdd9f; box-shadow:0 0 12px #8bdd9f; }
+.hero-label { border-color:rgba(139,221,159,.24); background:rgba(30,80,56,.35); color:#c1ebcb; }
+.city-search { border-color:rgba(190,222,198,.27); background:rgba(12,34,23,.82); }
+.city-search:focus-within { border-color:rgba(139,221,159,.75); box-shadow:0 0 34px rgba(99,190,124,.16); }
+.search-icon { color:#9ed8aa; }
+.city-search button { background:#39845b; }
+.city-search button:hover { background:#4b9a6d; }
+.landing-content { padding-top:clamp(55px,9vh,120px); }
+.landing-content h1 { letter-spacing:-.045em; }
 
-  color: #f8fafc;
+@keyframes pageEnter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+@media (max-width: 900px) {
+  aside.flex.w-64 { width:220px; }
+  aside nav a { padding-inline:10px; font-size:12px; }
+}
+@media (max-width: 680px) {
+  #root > div.flex.min-h-screen { display:block; }
+  aside.flex.w-64 { width:100%; min-height:0; padding:12px 14px; border-right:0; border-bottom:1px solid #dce9df; }
+  aside > div:first-child { margin:0 0 10px; padding-inline:3px; }
+  aside > p, aside > div:last-child { display:none; }
+  aside nav { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
+  aside nav a { flex:0 0 auto; min-height:40px; white-space:nowrap; }
+  aside nav a span { font-size:11px; }
+  aside nav a[aria-current="page"]::before { left:10px; right:10px; top:auto; bottom:-2px; width:auto; height:2px; }
+  header.flex.items-center.justify-between { min-height:62px; padding:12px 16px; }
+  header > div { gap:12px; }
+  main.min-w-0 { padding:19px 14px 28px; }
+  main h1 { font-size:1.75rem; }
+  .landing-header { padding:20px 5%; }
+  .header-status { font-size:8px; letter-spacing:1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }

@@ -1,23 +1,45 @@
+
 function AIRecommendations() {
   return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-cyan-300">AI Recommendations</h2>
-      <div className="space-y-3">
-        <div className="p-3 rounded bg-slate-800 border border-slate-700 hover:border-cyan-400/30 transition">
-          <p className="text-white">Increase green cover in urban zones.</p>
-          <p className="text-slate-400 text-sm">Confidence: 92%</p>
-        </div>
-        <div className="p-3 rounded bg-slate-800 border border-slate-700 hover:border-cyan-400/30 transition">
-          <p className="text-white">Optimize traffic flow to reduce PM2.5.</p>
-          <p className="text-slate-400 text-sm">Confidence: 88%</p>
-        </div>
+    <div className="space-y-5">
+
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-widest text-cyan-600">
+          AI Insights
+        </p>
+        <h2 className="mt-1 text-lg font-bold text-slate-900">
+          AI Recommendations
+        </h2>
       </div>
-      <button className="mt-4 w-full rounded-lg bg-cyan-500/20 py-2 text-cyan-300 hover:bg-cyan-500/30 transition">
+
+      <div className="space-y-3">
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-cyan-300">
+          <p className="text-sm font-medium text-slate-800">
+            Increase green cover in urban zones.
+          </p>
+          <p className="mt-2 text-xs text-slate-500">
+            Confidence: 92%
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-cyan-300">
+          <p className="text-sm font-medium text-slate-800">
+            Optimize traffic flow to reduce PM2.5.
+          </p>
+          <p className="mt-2 text-xs text-slate-500">
+            Confidence: 88%
+          </p>
+        </div>
+
+      </div>
+
+      <button className="w-full rounded-xl bg-cyan-600 py-3 text-sm font-semibold text-white transition hover:bg-cyan-700">
         Open Simulation Workspace
       </button>
+
     </div>
   );
 }
 
 export default AIRecommendations;
-

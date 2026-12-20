@@ -1,15 +1,23 @@
+
 import { Bell, User } from "lucide-react";
 import SearchBar from "./common/SearchBar.jsx";
 
 function Navbar() {
   return (
-    <header className="flex items-center justify-between border-b border-white/10 bg-slate-950/80 px-6 py-4 backdrop-blur-xl">
-      <h1 className="text-xl font-semibold text-white">AI‑Powered Air Quality Intelligence</h1>
+    <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+
+      <h1 className="text-xl font-semibold text-slate-900">
+        Aether<span className="text-cyan-600">AI</span>
+      </h1>
+
       <div className="flex items-center gap-4">
         <SearchBar placeholder="Search AQI data..." />
-        <Bell className="text-slate-400" size={18} />
-        <User className="text-slate-400" size={18} />
+
+        <Bell className="text-slate-500" size={18} />
+
+        <User className="text-slate-500" size={18} />
       </div>
+
     </header>
   );
 }
