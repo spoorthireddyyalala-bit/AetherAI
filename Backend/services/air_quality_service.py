@@ -1,8 +1,13 @@
 
 import httpx
+import time
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+
+CACHE_DURATION = 600
+_cache = {}
+_in_flight = {}
 
 
 async def get_city_coordinates(city: str):
@@ -13,7 +18,7 @@ async def get_city_coordinates(city: str):
         "format": "json"
     }
 
-    async with httpx.AsyncClient(timeout=15) as client:
+    async with httpx.AsyncClient(timeout=20) as client:
         response = await client.get(GEOCODING_URL, params=params)
         response.raise_for_status()
         data = response.json()
@@ -35,34 +40,60 @@ async def get_city_coordinates(city: str):
 
 
 async def get_air_quality(city: str):
-    location = await get_city_coordinates(city)
+    key = city.strip().lower()
+    now = time.time()
 
-    params = {
-        "latitude": location["latitude"],
-        "longitude": location["longitude"],
-        "current": (
-            "us_aqi,european_aqi,pm2_5,pm10,"
-            "carbon_monoxide,nitrogen_dioxide,"
-            "sulphur_dioxide,ozone"
-        ),
-        "hourly": (
-            "us_aqi,pm2_5,pm10,nitrogen_dioxide,"
-            "sulphur_dioxide,ozone"
-        ),
-        "past_days": 1,
-        "forecast_days": 1,
-        "timezone": location["timezone"]
-    }
+    cached = _cache.get(key)
+    if cached and now - cached["time"] < CACHE_DURATION:
+        return cached["data"]
 
-    async with httpx.AsyncClient(timeout=20) as client:
-        response = await client.get(AIR_QUALITY_URL, params=params)
-        response.raise_for_status()
-        data = response.json()
+    if key in _in_flight:
+        return await _in_flight[key]
 
-    return {
-        "city": location,
-        "source": "Open-Meteo / CAMS",
-        "current": data.get("current", {}),
-        "hourly": data.get("hourly", {}),
-        "units": data.get("current_units", {})
-    }
+    async def fetch_data():
+        location = await get_city_coordinates(city)
+
+        params = {
+            "latitude": location["latitude"],
+            "longitude": location["longitude"],
+            "current": (
+                "us_aqi,european_aqi,pm2_5,pm10,"
+                "carbon_monoxide,nitrogen_dioxide,"
+                "sulphur_dioxide,ozone"
+            ),
+            "hourly": (
+                "us_aqi,pm2_5,pm10,nitrogen_dioxide,"
+                "sulphur_dioxide,ozone"
+            ),
+            "past_days": 1,
+            "forecast_days": 1,
+            "timezone": location["timezone"]
+        }
+
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get(AIR_QUALITY_URL, params=params)
+            response.raise_for_status()
+            data = response.json()
+
+        result = {
+            "city": location,
+            "source": "Open-Meteo / CAMS",
+            "current": data.get("current", {}),
+            "hourly": data.get("hourly", {}),
+            "units": data.get("current_units", {})
+        }
+
+        _cache[key] = {
+            "time": time.time(),
+            "data": result
+        }
+
+        return result
+
+    task = __import__("asyncio").create_task(fetch_data())
+    _in_flight[key] = task
+
+    try:
+        return await task
+    finally:
+        _in_flight.pop(key, None)
