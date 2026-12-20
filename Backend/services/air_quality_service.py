@@ -75,6 +75,7 @@ async def get_air_quality(city: str):
     now = time.time()
 
     cached = _cache.get(key)
+
     if cached and now - cached["time"] < CACHE_DURATION:
         return cached["data"]
 
@@ -89,7 +90,7 @@ async def get_air_quality(city: str):
 
         async with httpx.AsyncClient(timeout=30) as client:
 
-            # Step 1: Find the requested city's coordinates.
+            # Step 1: Identify the requested Indian city.
             geo_response = await client.get(
                 GEOCODING_URL,
                 params={
@@ -104,7 +105,8 @@ async def get_air_quality(city: str):
             geo_payload = geo_response.json()
 
             locations = [
-                item for item in geo_payload.get("results", [])
+                item
+                for item in geo_payload.get("results", [])
                 if item.get("country_code") == "IN"
             ]
 
@@ -114,147 +116,123 @@ async def get_air_quality(city: str):
                 )
 
             city_location = locations[0]
+
             city_lat = float(city_location["latitude"])
             city_lon = float(city_location["longitude"])
 
-            # Step 2: Search WAQI for monitoring stations.
-            search_terms = [
-                f"{city.split(',')[0].strip()}, India",
-                city.split(",")[0].strip()
-            ]
-
-            stations_by_id = {}
-
-            for term in search_terms:
-                response = await client.get(
-                    f"{WAQI_BASE_URL}/search/",
-                    params={
-                        "keyword": term,
-                        "token": token
-                    }
-                )
-
-                response.raise_for_status()
-                payload = response.json()
-
-                if payload.get("status") != "ok":
-                    continue
-
-                for item in payload.get("data", []):
-                    station_id = item.get("uid")
-
-                    if station_id:
-                        stations_by_id[station_id] = item
-
-            # Step 3: Keep valid Indian stations within 50 km.
-            candidates = []
-
-            for item in stations_by_id.values():
-                station = item.get("station", {})
-
-                if not is_indian_station(station):
-                    continue
-
-                if not valid_aqi(item.get("aqi")):
-                    continue
-
-                geo = station.get("geo", [])
-
-                station_lat = float(geo[0])
-                station_lon = float(geo[1])
-
-                distance = distance_km(
-                    city_lat,
-                    city_lon,
-                    station_lat,
-                    station_lon
-                )
-
-                if distance <= MAX_STATION_DISTANCE_KM:
-                    candidates.append((distance, item))
-
-            if not candidates:
-                raise ValueError(
-                    f"No live AQI monitoring station was found "
-                    f"within {MAX_STATION_DISTANCE_KM} km of {city}. "
-                    "Try another nearby city."
-                )
-
-            # Step 4: Select the nearest valid station.
-            candidates.sort(key=lambda candidate: candidate[0])
-
-            selected_distance, selected = candidates[0]
-            station_id = selected.get("uid")
-
-            # Step 5: Fetch the station's latest full reading.
+            # Step 2: Find the nearest WAQI monitoring station.
             response = await client.get(
-                f"{WAQI_BASE_URL}/feed/@{station_id}/",
+                f"{WAQI_BASE_URL}/feed/geo:{city_lat};{city_lon}/",
                 params={"token": token}
             )
 
             response.raise_for_status()
             feed = response.json()
 
-        if feed.get("status") != "ok":
-            raise ValueError("Unable to retrieve the station's AQI.")
+            if feed.get("status") != "ok":
+                raise ValueError(
+                    f"No live AQI station is available near {city}."
+                )
 
-        data = feed.get("data", {})
-        iaqi = data.get("iaqi", {})
-        aqi = data.get("aqi")
+            # Step 3: Validate the returned station.
+            data = feed.get("data", {})
+            location = data.get("city", {})
+            coordinates = location.get("geo", [])
 
-        if not valid_aqi(aqi):
-            raise ValueError("Live AQI is currently unavailable.")
+            if len(coordinates) < 2:
+                raise ValueError(
+                    "Monitoring station coordinates are unavailable."
+                )
 
-        def pollutant(name):
-            return iaqi.get(name, {}).get("v")
+            station = {"geo": coordinates}
 
-        location = data.get("city", {})
-        coordinates = location.get("geo", [])
+            if not is_indian_station(station):
+                raise ValueError(
+                    "The nearest monitoring station is outside India."
+                )
 
-        city_info = {
-            "name": location.get("name", city),
-            "country": "India",
-            "latitude": coordinates[0] if len(coordinates) > 0 else None,
-            "longitude": coordinates[1] if len(coordinates) > 1 else None,
-            "timezone": "local"
-        }
+            station_lat = float(coordinates[0])
+            station_lon = float(coordinates[1])
 
-        current = {
-            "us_aqi": int(float(aqi)),
-            "european_aqi": None,
-            "pm2_5": pollutant("pm25"),
-            "pm10": pollutant("pm10"),
-            "carbon_monoxide": pollutant("co"),
-            "nitrogen_dioxide": pollutant("no2"),
-            "sulphur_dioxide": pollutant("so2"),
-            "ozone": pollutant("o3"),
-            "time": data.get("time", {}).get("iso")
-        }
+            distance = distance_km(
+                city_lat,
+                city_lon,
+                station_lat,
+                station_lon
+            )
 
-        result = {
-            "city": city_info,
-            "source": "World Air Quality Index (WAQI)",
-            "current": current,
-            "hourly": {
-                "time": [],
-                "us_aqi": [],
-                "pm2_5": [],
-                "pm10": [],
-                "nitrogen_dioxide": [],
-                "sulphur_dioxide": [],
-                "ozone": []
-            },
-            "units": {
-                "us_aqi": "AQI",
-                "european_aqi": "AQI",
-                "pm2_5": "AQI sub-index",
-                "pm10": "AQI sub-index",
-                "carbon_monoxide": "AQI sub-index",
-                "nitrogen_dioxide": "AQI sub-index",
-                "sulphur_dioxide": "AQI sub-index",
-                "ozone": "AQI sub-index"
+            if distance > MAX_STATION_DISTANCE_KM:
+                raise ValueError(
+                    f"No live AQI station was found within "
+                    f"{MAX_STATION_DISTANCE_KM} km of {city}."
+                )
+
+            aqi = data.get("aqi")
+
+            if not valid_aqi(aqi):
+                raise ValueError(
+                    "Live AQI is currently unavailable."
+                )
+
+            # Step 4: Extract pollutant readings.
+            iaqi = data.get("iaqi", {})
+
+            def pollutant(name):
+                return iaqi.get(name, {}).get("v")
+
+            current = {
+                "us_aqi": int(float(aqi)),
+                "european_aqi": None,
+                "pm2_5": pollutant("pm25"),
+                "pm10": pollutant("pm10"),
+                "carbon_monoxide": pollutant("co"),
+                "nitrogen_dioxide": pollutant("no2"),
+                "sulphur_dioxide": pollutant("so2"),
+                "ozone": pollutant("o3"),
+                "time": data.get("time", {}).get("iso")
             }
-        }
+
+            city_info = {
+                "name": location.get("name", city),
+                "country": "India",
+                "latitude": station_lat,
+                "longitude": station_lon,
+                "timezone": "local"
+            }
+
+            # Step 5: Prepare the final API response.
+            result = {
+                "city": city_info,
+                "source": "World Air Quality Index (WAQI)",
+                "current": current,
+                "hourly": {
+                    "time": [],
+                    "us_aqi": [],
+                    "pm2_5": [],
+                    "pm10": [],
+                    "nitrogen_dioxide": [],
+                    "sulphur_dioxide": [],
+                    "ozone": []
+                },
+                "units": {
+                    "us_aqi": "AQI",
+                    "european_aqi": "AQI",
+                    "pm2_5": "AQI sub-index",
+                    "pm10": "AQI sub-index",
+                    "carbon_monoxide": "AQI sub-index",
+                    "nitrogen_dioxide": "AQI sub-index",
+                    "sulphur_dioxide": "AQI sub-index",
+                    "ozone": "AQI sub-index"
+                }
+            }
+
+            return result
+
+    task = asyncio.create_task(fetch_data())
+    _in_flight[key] = task
+
+    try:
+        result = await task
 
         _cache[key] = {
             "time": time.time(),
@@ -263,10 +241,5 @@ async def get_air_quality(city: str):
 
         return result
 
-    task = asyncio.create_task(fetch_data())
-    _in_flight[key] = task
-
-    try:
-        return await task
     finally:
         _in_flight.pop(key, None)
