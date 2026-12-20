@@ -100,11 +100,16 @@ async def get_air_quality(city: str):
 
             # Keep only stations within India's geographic bounds
             # and with a valid AQI reading.
-            candidates = [
-                item for item in stations
-                if is_indian_station(item.get("station", {}))
-                and valid_aqi(item.get("aqi"))
-            ]
+            requested_city = city.split(",")[0].strip().lower()
+
+candidates = [
+    item for item in stations
+    if is_indian_station(item.get("station", {}))
+    and valid_aqi(item.get("aqi"))
+    and requested_city in (
+        item.get("station", {}).get("name", "").lower()
+    )
+]
 
             if not candidates:
                 raise ValueError(
