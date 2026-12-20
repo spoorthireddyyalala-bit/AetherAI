@@ -1,7 +1,0 @@
-fastapi
-uvicorn
-httpx
-SQLAlchemy
-alembic
-passlib
-python-multipart
